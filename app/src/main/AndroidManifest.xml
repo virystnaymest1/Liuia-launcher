@@ -3,7 +3,7 @@
     <action android:name="android.intent.action.MAIN"/>
     <category android:name="android.intent.category.LAUNCHER"/>
   </intent></queries>
-  <application android:label="Liqua" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+  <application android:label="Liqua" android:icon="@drawable/ic_launcher" android:roundIcon="@drawable/ic_launcher" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
     <activity android:name=".Main" android:exported="true" android:launchMode="singleTask"
         android:screenOrientation="portrait" android:windowSoftInputMode="stateAlwaysHidden|adjustPan"
         android:theme="@android:style/Theme.DeviceDefault.Wallpaper.NoTitleBar">

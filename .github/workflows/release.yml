@@ -1,0 +1,66 @@
+name: Liqua Android Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build APK and publish GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      # Debug APK is intentionally used until a signing key is configured.
+      # It is installable and suitable for testing; do not distribute it as a
+      # production-signed build.
+      - name: Build APK
+        run: gradle assembleDebug
+
+      - name: Prepare release APK
+        run: |
+          mkdir -p release
+          cp app/build/outputs/apk/debug/app-debug.apk "release/Liqua-${GITHUB_REF_NAME}.apk"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Liqua ${{ github.ref_name }}"
+          body: |
+            ## Что нового
+
+            ### Добавлено
+            - Интерактивный HTML-прототип Liquid Glass в `prototype/index.html`.
+            - Новая тема обоев «Аврора» в нативном лаунчере.
+
+            ### Исправлено
+            - Исправлена ошибка компиляции анимации запуска приложений: параметр контейнера изменён на `ViewGroup`.
+
+            ### Примечание
+            - APK собран как debug-сборка и подходит для установки и тестирования.
+            - Перед публикацией production-версии рекомендуется настроить подпись release APK.
+          files: release/Liqua-${{ github.ref_name }}.apk
+          generate_release_notes: true
+          draft: false
+          prerelease: false

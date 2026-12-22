@@ -408,27 +408,51 @@ public class MainActivity extends Activity {
     }
 
     private Bitmap wallBitmap;
+    private int wallLoadGeneration;
     private float twoY;
     private boolean multi;
     private static final int[] ACCENTS = {0xFFFFFFFF, 0xFF5AC8FA, 0xFFFF6482, 0xFF63E68C, 0xFFFFC857};
 
     private void loadWall() {
-        String uri = prefs.getString("wall", "");
+        final int request = ++wallLoadGeneration;
+        final String uri = prefs.getString("wall", "");
+        Bitmap previous = wallBitmap;
         wallBitmap = null;
+        if (previous != null && !previous.isRecycled()) previous.recycle();
+        wallpaper.invalidate();
         if (uri.isEmpty()) return;
-        try (java.io.InputStream in = getContentResolver().openInputStream(Uri.parse(uri))) {
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inSampleSize = 2;
-            wallBitmap = BitmapFactory.decodeStream(in, null, o);
-        } catch (Exception e) {
-            Toast.makeText(this, "Обои недоступны", Toast.LENGTH_SHORT).show();
-        }
+        new Thread(() -> {
+            Bitmap decoded = null;
+            boolean failed = false;
+            try (java.io.InputStream in = getContentResolver().openInputStream(Uri.parse(uri))) {
+                BitmapFactory.Options options = new BitmapFactory.Options();
+                options.inSampleSize = 2;
+                decoded = BitmapFactory.decodeStream(in, null, options);
+                failed = decoded == null;
+            } catch (Exception ex) {
+                failed = true;
+            }
+            final Bitmap result = decoded;
+            final boolean unavailable = failed;
+            runOnUiThread(() -> {
+                if (request != wallLoadGeneration || isFinishing()) {
+                    if (result != null && !result.isRecycled()) result.recycle();
+                    return;
+                }
+                wallBitmap = result;
+                wallpaper.invalidate();
+                dock.invalidate();
+                if (unavailable) Toast.makeText(this, "Обои недоступны", Toast.LENGTH_SHORT).show();
+            });
+        }, "Liqua-Wallpaper").start();
     }
 
     private void more() {
         String[] items = {"Выбрать обои", "Стандартные обои", "Сменить акцент",
             "Высота виджетов: " + prefs.getInt("wh", 160), "Свайп двумя пальцами: " + ACTIONS[prefs.getInt("g_two", 2)],
-            "Музыкальная карточка: " + (prefs.getBoolean("music", false) ? "вкл" : "выкл"), "Город для погоды"};
+            "Музыкальная карточка: " + (prefs.getBoolean("music", false) ? "вкл" : "выкл"), "Город для погоды",
+            "Ближайшее событие календаря: " + (prefs.getBoolean("calendar", false) ? "вкл" : "выкл"),
+            "Установить таймер", "Разрешить управление музыкой"};
         new AlertDialog.Builder(this).setItems(items, (d, i) -> {
             SharedPreferences.Editor e = prefs.edit();
             if (i == 0) startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -440,6 +464,21 @@ public class MainActivity extends Activity {
             if (i == 5) e.putBoolean("music", !prefs.getBoolean("music", false));
             e.apply();
             if (i == 6) askCity();
+            if (i == 7) {
+                if (prefs.getBoolean("calendar", false)) e.putBoolean("calendar", false);
+                else if (checkSelfPermission(android.Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED)
+                    e.putBoolean("calendar", true);
+                else {
+                    requestPermissions(new String[]{android.Manifest.permission.READ_CALENDAR}, 55);
+                    return;
+                }
+            }
+            if (i == 8) { startTimerDialog(); return; }
+            if (i == 9) {
+                try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
+                catch (Exception ex) { Toast.makeText(this, "Настройки уведомлений недоступны", Toast.LENGTH_SHORT).show(); }
+                return;
+            }
             loadWall();
             wallpaper.invalidate();
             dock.invalidate();
@@ -509,6 +548,7 @@ public class MainActivity extends Activity {
             t.setPadding(0, px(12), 0, px(12));
             addCard(t);
         }
+        if (prefs.getBoolean("calendar", false)) loadCalendarCard();
         if (!prefs.getBoolean("music", false)) return;
         LinearLayout row = new LinearLayout(this);
         int[] keys = {KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_NEXT};
@@ -518,13 +558,97 @@ public class MainActivity extends Activity {
             TextView b = label(names[i], 26);
             b.setPadding(0, px(8), 0, px(8));
             b.setOnClickListener(v -> {
-                android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
-                am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
-                am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
+                dispatchMusic(key);
             });
             row.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
         }
         addCard(row);
+    }
+
+    private void dispatchMusic(int key) {
+        try {
+            android.media.MediaSessionManager manager =
+                (android.media.MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE);
+            List<android.media.session.MediaController> sessions =
+                manager.getActiveSessions(new ComponentName(this, LiquaNotificationListener.class));
+            if (!sessions.isEmpty()) {
+                android.media.session.MediaController controller = sessions.get(0);
+                android.media.session.MediaController.TransportControls controls = controller.getTransportControls();
+                if (key == KeyEvent.KEYCODE_MEDIA_PREVIOUS) controls.skipToPrevious();
+                else if (key == KeyEvent.KEYCODE_MEDIA_NEXT) controls.skipToNext();
+                else {
+                    android.media.session.PlaybackState state = controller.getPlaybackState();
+                    if (state != null && state.getState() == android.media.session.PlaybackState.STATE_PLAYING)
+                        controls.pause();
+                    else controls.play();
+                }
+                return;
+            }
+        } catch (SecurityException ignored) {
+            // Access not granted: use the system media-key fallback.
+        } catch (Exception ignored) {}
+        android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+        am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
+        am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
+    }
+
+    private void loadCalendarCard() {
+        if (checkSelfPermission(android.Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+            prefs.edit().putBoolean("calendar", false).apply();
+            return;
+        }
+        String title = "Нет ближайших событий";
+        try (android.database.Cursor cursor = getContentResolver().query(
+                android.provider.CalendarContract.Events.CONTENT_URI,
+                new String[]{android.provider.CalendarContract.Events.TITLE,
+                    android.provider.CalendarContract.Events.DTSTART},
+                android.provider.CalendarContract.Events.DTSTART + " >= ?",
+                new String[]{String.valueOf(System.currentTimeMillis())},
+                android.provider.CalendarContract.Events.DTSTART + " ASC")) {
+            if (cursor != null && cursor.moveToFirst()) {
+                String event = cursor.getString(0);
+                long start = cursor.getLong(1);
+                String time = android.text.format.DateFormat.getTimeFormat(this).format(new Date(start));
+                title = (event == null || event.trim().isEmpty() ? "Событие календаря" : event)
+                    + " · " + time;
+            }
+        } catch (Exception ignored) {
+            title = "Не удалось прочитать календарь";
+        }
+        TextView card = label(title, 16);
+        card.setPadding(0, px(12), 0, px(12));
+        addCard(card);
+    }
+
+    private void startTimerDialog() {
+        EditText minutes = new EditText(this);
+        minutes.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        minutes.setText("5");
+        new AlertDialog.Builder(this).setTitle("Таймер · минут").setView(minutes)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Запустить", (dialog, which) -> {
+                try {
+                    int value = Integer.parseInt(minutes.getText().toString().trim());
+                    if (value < 1 || value > 1440) throw new NumberFormatException();
+                    Intent timer = new Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
+                        .putExtra(android.provider.AlarmClock.EXTRA_LENGTH, value * 60)
+                        .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false);
+                    if (timer.resolveActivity(getPackageManager()) != null) startActivity(timer);
+                    else Toast.makeText(this, "На устройстве нет приложения часов", Toast.LENGTH_SHORT).show();
+                } catch (NumberFormatException ex) {
+                    Toast.makeText(this, "Введите число от 1 до 1440", Toast.LENGTH_SHORT).show();
+                }
+            }).show();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 55) {
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            prefs.edit().putBoolean("calendar", granted).apply();
+            if (granted) renderWidgets();
+            else Toast.makeText(this, "Доступ к календарю не предоставлен", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void act(int action) {
@@ -781,19 +905,52 @@ public class MainActivity extends Activity {
             if (i == 1) e.putInt("cols", cols == 4 ? 5 : 4);
             if (i == 2) e.putInt("size", size >= 62 ? 46 : size + 8);
             if (i == 3) e.putBoolean("anim", !anim);
-            if (i == 4) {
-                clip.setPrimaryClip(ClipData.newPlainText("Liqua", new JSONObject(prefs.getAll()).toString()));
-                Toast.makeText(this, "Скопировано, сохраните текст", Toast.LENGTH_LONG).show();
+            if (i == 4) try {
+                JSONObject backup = new JSONObject();
+                backup.put("format", "liqua-settings-v1");
+                backup.put("home", prefs.getString("home", ""));
+                backup.put("dock", prefs.getString("dock", ""));
+                backup.put("city", prefs.getString("city", ""));
+                backup.put("theme", prefs.getInt("theme", 0));
+                backup.put("cols", prefs.getInt("cols", 4));
+                backup.put("size", prefs.getInt("size", 54));
+                backup.put("anim", prefs.getBoolean("anim", true));
+                backup.put("glass", prefs.getInt("glass", 0));
+                backup.put("g_up", prefs.getInt("g_up", 0));
+                backup.put("g_down", prefs.getInt("g_down", 1));
+                backup.put("g_two", prefs.getInt("g_two", 2));
+                backup.put("card", prefs.getBoolean("card", false));
+                backup.put("accent", prefs.getInt("accent", 0));
+                backup.put("wh", prefs.getInt("wh", 160));
+                backup.put("music", prefs.getBoolean("music", false));
+                clip.setPrimaryClip(ClipData.newPlainText("Liqua", backup.toString()));
+                Toast.makeText(this, "Скопировано. Виджеты и выбранные обои не включены.", Toast.LENGTH_LONG).show();
+            } catch (Exception x) {
+                Toast.makeText(this, "Не удалось создать копию", Toast.LENGTH_SHORT).show();
             }
             if (i == 5) try {
-                JSONObject j = new JSONObject(clip.getPrimaryClip().getItemAt(0).getText().toString());
-                String h = j.getString("home"), k = j.getString("dock");
-                e.putString("home", h).putString("dock", k).putInt("theme", j.optInt("theme", 0))
+                ClipData data = clip.getPrimaryClip();
+                if (data == null || data.getItemCount() == 0) throw new IllegalArgumentException();
+                JSONObject j = new JSONObject(data.getItemAt(0).coerceToText(this).toString());
+                if (!"liqua-settings-v1".equals(j.optString("format"))) throw new IllegalArgumentException();
+                e.putString("home", j.optString("home", ""))
+                    .putString("dock", j.optString("dock", ""))
+                    .putString("city", j.optString("city", ""))
+                    .putInt("theme", j.optInt("theme", 0) & 3)
                     .putInt("cols", j.optInt("cols", 4) == 5 ? 5 : 4)
                     .putInt("size", Math.max(46, Math.min(62, j.optInt("size", 54))))
-                    .putBoolean("anim", j.optBoolean("anim", true));
+                    .putBoolean("anim", j.optBoolean("anim", true))
+                    .putInt("glass", Math.max(0, Math.min(5, j.optInt("glass", 0))))
+                    .putInt("g_up", Math.max(0, Math.min(3, j.optInt("g_up", 0))))
+                    .putInt("g_down", Math.max(0, Math.min(3, j.optInt("g_down", 1))))
+                    .putInt("g_two", Math.max(0, Math.min(3, j.optInt("g_two", 2))))
+                    .putBoolean("card", j.optBoolean("card", false))
+                    .putInt("accent", Math.max(0, Math.min(4, j.optInt("accent", 0))))
+                    .putInt("wh", j.optInt("wh", 160) == 100 || j.optInt("wh", 160) == 240
+                        ? j.optInt("wh", 160) : 160)
+                    .putBoolean("music", j.optBoolean("music", false));
             } catch (Exception x) {
-                Toast.makeText(this, "В буфере нет копии Liqua", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "В буфере нет совместимой копии настроек Liqua", Toast.LENGTH_SHORT).show();
             }
             if (i == 6) {
                 GlassView.profile = (GlassView.profile + 1) % 6;

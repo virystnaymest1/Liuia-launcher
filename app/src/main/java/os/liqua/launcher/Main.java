@@ -59,7 +59,7 @@ public class Main extends Activity {
 
     private void build() {
         root = new FrameLayout(this);
-        int wall = Math.min(2, Math.max(0, pref("wall", 0)));
+        int wall = Math.min(3, Math.max(0, pref("wall", 0)));
         android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
         getWindowManager().getDefaultDisplay().getRealMetrics(dm);
         Bitmap wallpaper = Glass.wallpaper(dm.widthPixels, dm.heightPixels, wall);
@@ -250,7 +250,7 @@ public class Main extends Activity {
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
     }
 
-    private void open(View cell, ResolveInfo r) {
+    private void open(ViewGroup cell, ResolveInfo r) {
         Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             .setClassName(r.activityInfo.packageName, r.activityInfo.name)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);

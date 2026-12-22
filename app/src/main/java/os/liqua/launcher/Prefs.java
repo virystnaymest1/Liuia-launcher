@@ -68,7 +68,7 @@ public class Prefs extends Activity {
         slider("Значков в ряду", "cols", 3, 6, 4, "");
 
         heading("ФОН И ПОДПИСИ");
-        choice("Обои", "wall", 0, "Океан", "Закат", "Лес");
+        choice("Обои", "wall", 0, "Океан", "Закат", "Лес", "Аврора");
         choice("Названия приложений", "names", 1, "Скрыты", "Показаны");
 
         Button home = new Button(this);

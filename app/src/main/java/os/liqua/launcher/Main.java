@@ -250,7 +250,7 @@ public class Main extends Activity {
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
     }
 
-    private void open(View cell, ResolveInfo r) {
+    private void open(ViewGroup cell, ResolveInfo r) {
         Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             .setClassName(r.activityInfo.packageName, r.activityInfo.name)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);

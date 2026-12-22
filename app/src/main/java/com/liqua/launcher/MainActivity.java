@@ -567,8 +567,8 @@ public class MainActivity extends Activity {
 
     private void dispatchMusic(int key) {
         try {
-            android.media.MediaSessionManager manager =
-                (android.media.MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE);
+            android.media.session.MediaSessionManager manager =
+                (android.media.session.MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE);
             List<android.media.session.MediaController> sessions =
                 manager.getActiveSessions(new ComponentName(this, LiquaNotificationListener.class));
             if (!sessions.isEmpty()) {

@@ -76,8 +76,10 @@ class Glass extends Drawable {
     static Bitmap wallpaper(int w, int h, int n) {
         int[][] c = {{0xff0d2240, 0xff1aa6a6, 0xffff7a68, 0xff6c5ce7},
                      {0xff2b0a3d, 0xffe0407b, 0xffff9f43, 0xff5f27cd},
-                     {0xff04261f, 0xff2ecc71, 0xffc8f169, 0xff0abde3}};
-        float[][] d = {{.1f, .18f, .3f}, {.95f, .45f, .35f}, {.2f, .82f, .38f}};
+                     {0xff04261f, 0xff2ecc71, 0xffc8f169, 0xff0abde3},
+                     {0xff11152f, 0xff6c5ce7, 0xff25c6da, 0xffe056a0}};
+        float[][] d = {{.1f, .18f, .3f}, {.95f, .45f, .35f}, {.2f, .82f, .38f},
+                       {.18f, .28f, .42f}};
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(b);
         canvas.drawColor(c[n][0]);

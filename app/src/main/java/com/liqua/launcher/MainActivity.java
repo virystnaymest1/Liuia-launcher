@@ -781,52 +781,19 @@ public class MainActivity extends Activity {
             if (i == 1) e.putInt("cols", cols == 4 ? 5 : 4);
             if (i == 2) e.putInt("size", size >= 62 ? 46 : size + 8);
             if (i == 3) e.putBoolean("anim", !anim);
-            if (i == 4) try {
-                JSONObject backup = new JSONObject();
-                backup.put("format", "liqua-settings-v1");
-                backup.put("home", prefs.getString("home", ""));
-                backup.put("dock", prefs.getString("dock", ""));
-                backup.put("city", prefs.getString("city", ""));
-                backup.put("theme", prefs.getInt("theme", 0));
-                backup.put("cols", prefs.getInt("cols", 4));
-                backup.put("size", prefs.getInt("size", 54));
-                backup.put("anim", prefs.getBoolean("anim", true));
-                backup.put("glass", prefs.getInt("glass", 0));
-                backup.put("g_up", prefs.getInt("g_up", 0));
-                backup.put("g_down", prefs.getInt("g_down", 1));
-                backup.put("g_two", prefs.getInt("g_two", 2));
-                backup.put("card", prefs.getBoolean("card", false));
-                backup.put("accent", prefs.getInt("accent", 0));
-                backup.put("wh", prefs.getInt("wh", 160));
-                backup.put("music", prefs.getBoolean("music", false));
-                clip.setPrimaryClip(ClipData.newPlainText("Liqua", backup.toString()));
-                Toast.makeText(this, "Скопировано. Виджеты и выбранные обои не включены.", Toast.LENGTH_LONG).show();
-            } catch (Exception x) {
-                Toast.makeText(this, "Не удалось создать копию", Toast.LENGTH_SHORT).show();
+            if (i == 4) {
+                clip.setPrimaryClip(ClipData.newPlainText("Liqua", new JSONObject(prefs.getAll()).toString()));
+                Toast.makeText(this, "Скопировано, сохраните текст", Toast.LENGTH_LONG).show();
             }
             if (i == 5) try {
-                ClipData data = clip.getPrimaryClip();
-                if (data == null || data.getItemCount() == 0) throw new IllegalArgumentException();
-                JSONObject j = new JSONObject(data.getItemAt(0).coerceToText(this).toString());
-                if (!"liqua-settings-v1".equals(j.optString("format"))) throw new IllegalArgumentException();
-                e.putString("home", j.optString("home", ""))
-                    .putString("dock", j.optString("dock", ""))
-                    .putString("city", j.optString("city", ""))
-                    .putInt("theme", j.optInt("theme", 0) & 3)
+                JSONObject j = new JSONObject(clip.getPrimaryClip().getItemAt(0).getText().toString());
+                String h = j.getString("home"), k = j.getString("dock");
+                e.putString("home", h).putString("dock", k).putInt("theme", j.optInt("theme", 0))
                     .putInt("cols", j.optInt("cols", 4) == 5 ? 5 : 4)
                     .putInt("size", Math.max(46, Math.min(62, j.optInt("size", 54))))
-                    .putBoolean("anim", j.optBoolean("anim", true))
-                    .putInt("glass", Math.max(0, Math.min(5, j.optInt("glass", 0))))
-                    .putInt("g_up", Math.max(0, Math.min(3, j.optInt("g_up", 0))))
-                    .putInt("g_down", Math.max(0, Math.min(3, j.optInt("g_down", 1))))
-                    .putInt("g_two", Math.max(0, Math.min(3, j.optInt("g_two", 2))))
-                    .putBoolean("card", j.optBoolean("card", false))
-                    .putInt("accent", Math.max(0, Math.min(4, j.optInt("accent", 0))))
-                    .putInt("wh", j.optInt("wh", 160) == 100 || j.optInt("wh", 160) == 240
-                        ? j.optInt("wh", 160) : 160)
-                    .putBoolean("music", j.optBoolean("music", false));
+                    .putBoolean("anim", j.optBoolean("anim", true));
             } catch (Exception x) {
-                Toast.makeText(this, "В буфере нет совместимой копии настроек Liqua", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "В буфере нет копии Liqua", Toast.LENGTH_SHORT).show();
             }
             if (i == 6) {
                 GlassView.profile = (GlassView.profile + 1) % 6;

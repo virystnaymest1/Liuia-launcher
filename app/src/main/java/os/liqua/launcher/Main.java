@@ -59,7 +59,7 @@ public class Main extends Activity {
 
     private void build() {
         root = new FrameLayout(this);
-        int wall = Math.min(2, Math.max(0, pref("wall", 0)));
+        int wall = Math.min(3, Math.max(0, pref("wall", 0)));
         android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
         getWindowManager().getDefaultDisplay().getRealMetrics(dm);
         Bitmap wallpaper = Glass.wallpaper(dm.widthPixels, dm.heightPixels, wall);

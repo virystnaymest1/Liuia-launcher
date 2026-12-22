@@ -15,6 +15,7 @@ public class SearchPanel extends LinearLayout {
     private final List<ResolveInfo> all = new ArrayList<>(), found = new ArrayList<>();
     private final ArrayAdapter<String> names;
     private final EditText input;
+    private final Button contactsButton;
 
     public static void show(Activity a) {
         ViewGroup root = a.findViewById(android.R.id.content);
@@ -62,10 +63,10 @@ public class SearchPanel extends LinearLayout {
                 .setNegativeButton("Очистить", (d, w) -> prefs.edit().remove("history").apply()).show();
         });
         addView(history);
-        Button contacts = new Button(a);
-        contacts.setText("Искать в контактах");
-        contacts.setOnClickListener(v -> contacts(a));
-        addView(contacts);
+        contactsButton = new Button(a);
+        contactsButton.setText("Искать в контактах");
+        contactsButton.setOnClickListener(v -> contacts(a));
+        addView(contactsButton);
         addView(list, new LayoutParams(-1, 0, 1));
 
         PackageManager pm = a.getPackageManager();
@@ -110,8 +111,8 @@ public class SearchPanel extends LinearLayout {
             return;
         }
         final String query = input.getText().toString().trim();
-        contacts.setEnabled(false);
-        contacts.setText("Ищу контакты…");
+        contactsButton.setEnabled(false);
+        contactsButton.setText("Ищу контакты…");
         new Thread(() -> {
             List<String> shown = new ArrayList<>();
             List<android.net.Uri> links = new ArrayList<>();
@@ -130,8 +131,8 @@ public class SearchPanel extends LinearLayout {
             final List<String> results = shown;
             final List<android.net.Uri> contactUris = links;
             post(() -> {
-                contacts.setEnabled(true);
-                contacts.setText("Искать в контактах");
+                contactsButton.setEnabled(true);
+                contactsButton.setText("Искать в контактах");
                 new android.app.AlertDialog.Builder(a).setTitle(results.isEmpty() ? "Ничего не найдено" : "Контакты")
                     .setItems(results.toArray(new String[0]), (d, i) ->
                         a.startActivity(new Intent(Intent.ACTION_VIEW, contactUris.get(i)))).show();

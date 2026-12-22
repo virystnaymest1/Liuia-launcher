@@ -109,34 +109,23 @@ public class SearchPanel extends LinearLayout {
             a.requestPermissions(new String[]{permission}, 4);
             return;
         }
-        final String query = input.getText().toString().trim();
-        contacts.setEnabled(false);
-        contacts.setText("Ищу контакты…");
-        new Thread(() -> {
-            List<String> shown = new ArrayList<>();
-            List<android.net.Uri> links = new ArrayList<>();
-            android.net.Uri uri = android.net.Uri.withAppendedPath(
-                android.provider.ContactsContract.Contacts.CONTENT_FILTER_URI,
-                android.net.Uri.encode(query));
-            if (query.isEmpty()) uri = android.provider.ContactsContract.Contacts.CONTENT_URI;
-            try (android.database.Cursor c = a.getContentResolver().query(uri,
-                    new String[]{"_id", "display_name"}, null, null, "display_name")) {
-                while (c != null && c.moveToNext() && shown.size() < 30) {
-                    shown.add(String.valueOf(c.getString(1)));
-                    links.add(android.content.ContentUris.withAppendedId(
-                        android.provider.ContactsContract.Contacts.CONTENT_URI, c.getLong(0)));
-                }
-            } catch (Exception ignored) {}
-            final List<String> results = shown;
-            final List<android.net.Uri> contactUris = links;
-            post(() -> {
-                contacts.setEnabled(true);
-                contacts.setText("Искать в контактах");
-                new android.app.AlertDialog.Builder(a).setTitle(results.isEmpty() ? "Ничего не найдено" : "Контакты")
-                    .setItems(results.toArray(new String[0]), (d, i) ->
-                        a.startActivity(new Intent(Intent.ACTION_VIEW, contactUris.get(i)))).show();
-            });
-        }, "Liqua-Contacts").start();
+        List<String> shown = new ArrayList<>();
+        List<android.net.Uri> links = new ArrayList<>();
+        android.net.Uri uri = android.net.Uri.withAppendedPath(
+            android.provider.ContactsContract.Contacts.CONTENT_FILTER_URI,
+            android.net.Uri.encode(input.getText().toString().trim()));
+        if (input.getText().toString().trim().isEmpty()) uri = android.provider.ContactsContract.Contacts.CONTENT_URI;
+        try (android.database.Cursor c = a.getContentResolver().query(uri,
+                new String[]{"_id", "display_name"}, null, null, "display_name")) {
+            while (c != null && c.moveToNext() && shown.size() < 30) {
+                shown.add(String.valueOf(c.getString(1)));
+                links.add(android.content.ContentUris.withAppendedId(
+                    android.provider.ContactsContract.Contacts.CONTENT_URI, c.getLong(0)));
+            }
+        }
+        new android.app.AlertDialog.Builder(a).setTitle(shown.isEmpty() ? "Ничего не найдено" : "Контакты")
+            .setItems(shown.toArray(new String[0]), (d, i) ->
+                a.startActivity(new Intent(Intent.ACTION_VIEW, links.get(i)))).show();
     }
 
     private void filter(PackageManager pm) {
